@@ -1,0 +1,22 @@
+# Runtime dependencies for the ISL sign recognition project.
+#
+#   pip install -r requirements.txt
+#
+# Lower bounds are what the project is actually written against; there is
+# deliberately no upper bound so security fixes keep flowing. If something
+# breaks on a newer release, please open an issue rather than just pinning
+# down - we'd rather fix the code.
+#
+# NOTE on mediapipe: versions from 0.10.31 onward removed the legacy
+# `mediapipe.solutions` API from the wheel entirely (see
+# https://github.com/google-ai-edge/mediapipe/issues/6192). This project's
+# HandLandmarker already targets the actively-maintained Tasks API and
+# auto-detects whichever is available, so any reasonably current mediapipe
+# works - you'll just need to run `python -m isl doctor --fetch-model` once
+# to download the (small, one-time) hand-landmark model file it needs.
+
+numpy>=1.24
+opencv-python>=4.8
+mediapipe>=0.10.9
+scikit-learn>=1.3
+joblib>=1.3

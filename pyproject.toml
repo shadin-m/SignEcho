@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isl-sign-recognition"
+version = "1.0.0"
+description = "Real-time Indian Sign Language recognition: two-handed-alphabet-aware, webcam-trainable, image/video-trainable."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "ISL sign recognition project contributors" }]
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "mediapipe>=0.10.9",
+    "scikit-learn>=1.3",
+    "joblib>=1.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+isl = "isl.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["isl*"]

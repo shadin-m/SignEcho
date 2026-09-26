@@ -1,0 +1,32 @@
+# All runtime data: recorded samples, trained models, exports, reports.
+# This is user- and machine-specific and often large binary blobs - it does
+# not belong in version control. It is recreated automatically on first run.
+/data/
+
+# Downloaded MediaPipe model bundle (fetched by `python -m isl doctor --fetch-model`)
+*.task
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+build/
+dist/
+.eggs/
+.pytest_cache/
+*.cover
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local overrides
+*.local

@@ -1,0 +1,7 @@
+# Optional. The test suite runs fine on a bare interpreter
+# (python tests/run_tests.py); installing pytest just gets you nicer
+# output, -k filtering, etc.
+#
+#   pip install -r requirements-dev.txt
+
+pytest>=7.0
