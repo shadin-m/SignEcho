@@ -35,7 +35,7 @@ from .features import (
     sequence_features,
     static_features,
 )
-from .landmarks import FrameObservation, HandLandmarker
+from .landmarks import FrameObservation, HandLandmarker, MonotonicClock
 from .model import SignClassifier
 
 
@@ -136,14 +136,11 @@ class Recognizer:
     # -- per frame --------------------------------------------------------
 
     def observe(self, frame_bgr: np.ndarray, timestamp_ms: int | None = None) -> FrameObservation:
-        import time as _time
         if timestamp_ms is None:
-            # Use wall-clock time so timestamps are always strictly increasing
-            # regardless of how fast the loop runs. MediaPipe Tasks VIDEO mode
-            # raises ValueError if it ever receives a non-monotonic timestamp.
-            if not hasattr(self, "_t0"):
-                self._t0 = _time.perf_counter()
-            timestamp_ms = int((_time.perf_counter() - self._t0) * 1000) + 1
+            # Strictly increasing whatever the loop speed (see MonotonicClock).
+            if not hasattr(self, "_clock"):
+                self._clock = MonotonicClock()
+            timestamp_ms = self._clock.now_ms()
         self._frame_index += 1
         return self.landmarker.detect(frame_bgr, timestamp_ms)
 

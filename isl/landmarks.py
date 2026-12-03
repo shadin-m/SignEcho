@@ -18,6 +18,7 @@ distance in feature space means the same thing horizontally and vertically.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -50,6 +51,28 @@ HAND_CONNECTIONS: tuple[tuple[int, int], ...] = (
 
 class LandmarkBackendError(RuntimeError):
     """Raised when no usable MediaPipe backend can be constructed."""
+
+
+class MonotonicClock:
+    """Millisecond timestamps that strictly increase, however fast frames arrive.
+
+    MediaPipe's VIDEO mode raises ``ValueError: Input timestamp must be
+    monotonically increasing`` for a repeated or backwards timestamp. Plain
+    ``int(elapsed * 1000)`` repeats whenever two frames are handled within one
+    millisecond, and a clock restarted per sign goes backwards, so every
+    capture loop takes its timestamps from one of these.
+    """
+
+    def __init__(self) -> None:
+        self._t0 = time.perf_counter()
+        self._last = 0
+
+    def now_ms(self) -> int:
+        ts = int((time.perf_counter() - self._t0) * 1000) + 1
+        if ts <= self._last:
+            ts = self._last + 1
+        self._last = ts
+        return ts
 
 
 @dataclass

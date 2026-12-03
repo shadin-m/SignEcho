@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ISL Sign Echo</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">ISL</span>
+    <div>
+      <h1>Sign Echo</h1>
+      <p>Indian Sign Language &middot; two-handed alphabet</p>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button class="tab-btn" role="tab" data-tab="live">Live</button>
+    <button class="tab-btn" role="tab" data-tab="enroll">Enroll</button>
+    <button class="tab-btn" role="tab" data-tab="upload">Upload</button>
+    <button class="tab-btn" role="tab" data-tab="data">Data</button>
+    <button class="tab-btn" role="tab" data-tab="train">Train</button>
+    <button class="tab-btn" role="tab" data-tab="system">System</button>
+  </nav>
+
+  <div class="chips" id="statusChips" aria-live="polite">
+    <span class="chip" id="chipStatic">static: &hellip;</span>
+    <span class="chip" id="chipDynamic">dynamic: &hellip;</span>
+    <span class="chip hidden" id="chipBusy"></span>
+  </div>
+</header>
+
+<div class="banner hidden" id="banner" role="alert">
+  <div class="banner-text">
+    <strong id="bannerTitle"></strong>
+    <span id="bannerBody"></span>
+  </div>
+  <div class="banner-actions">
+    <button class="btn small primary hidden" id="bannerAction"></button>
+    <button class="btn small ghost" id="bannerClose" aria-label="Dismiss">Dismiss</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- ============================== LIVE ============================== -->
+  <section class="tab" id="tab-live" role="tabpanel">
+    <div class="grid-2">
+      <div class="stack">
+        <div class="card stage-card">
+          <div class="stage" id="liveStage">
+            <video id="liveVideo" playsinline muted></video>
+            <canvas id="liveOverlay"></canvas>
+            <div class="stage-pill hidden" id="livePill"></div>
+            <div class="idle" id="liveIdle">
+              <p>Your camera stays in this browser tab. Each frame is sent only to the app running on this computer.</p>
+              <button class="btn primary big" id="liveStart">Start camera</button>
+            </div>
+          </div>
+          <div class="stage-bar">
+            <button class="btn danger hidden" id="liveStop">Stop camera</button>
+            <span class="muted small" id="liveStats"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Sentence</h2>
+            <div class="row gap-s">
+              <button class="btn small" id="btnSpace">Space</button>
+              <button class="btn small" id="btnBackspace">Backspace</button>
+              <button class="btn small" id="btnUndo">Undo</button>
+              <button class="btn small" id="btnClear">Clear</button>
+              <button class="btn small" id="btnCopy">Copy</button>
+              <button class="btn small" id="btnDownload">Download</button>
+            </div>
+          </div>
+          <div class="sentence" id="sentence" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Current sign</h2><span class="badge" id="predSource">idle</span></div>
+          <div class="pred" id="predLabel">&mdash;</div>
+          <div class="meter-row"><span class="small muted">Confidence</span><span class="small" id="predConfText">0%</span></div>
+          <div class="bar"><div class="fill" id="predConf"></div></div>
+          <div class="meter-row"><span class="small muted">Hold steady to commit</span><span class="small" id="gateText">0%</span></div>
+          <div class="bar"><div class="fill good" id="gateFill"></div></div>
+          <div class="row gap-s wrap" style="margin-top:12px" id="predHands"></div>
+          <ol class="toplist" id="topList"></ol>
+          <div class="notice hidden" id="liveHint"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Which model decides</h2></div>
+          <div class="seg" id="headSeg" role="group" aria-label="Model heads">
+            <button data-head="auto" class="on">Auto</button>
+            <button data-head="static">Static only</button>
+            <button data-head="dynamic">Dynamic only</button>
+          </div>
+          <p class="muted small" style="margin-top:8px">Auto routes held poses to the static head and movements to the dynamic head.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Tuning</h2>
+            <button class="btn small" id="tuneSave">Save as default</button>
+          </div>
+          <div id="tuneBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= ENROLL ============================= -->
+  <section class="tab" id="tab-enroll" role="tabpanel">
+
+    <div id="enrollSetup" class="grid-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>1. Choose signs to record</h2></div>
+          <p class="muted">Pick a preset, type the same spec you would give the command line (<code>A-Z,digits</code>), or add your own sign.</p>
+          <div class="row gap-s wrap" id="presetChips"></div>
+          <div class="row gap-s" style="margin-top:12px">
+            <input class="input grow" id="specInput" placeholder="e.g. A-F,0-9,HELLO,THANK_YOU" aria-label="Sign spec">
+            <button class="btn" id="specAdd">Add</button>
+          </div>
+          <div class="row gap-s" style="margin-top:8px">
+            <input class="input grow" id="customName" placeholder="Custom sign name (letters, digits, _ or -)" aria-label="Custom sign name">
+            <select class="input" id="customKind" aria-label="Custom sign kind">
+              <option value="static">Held pose</option>
+              <option value="dynamic">Movement</option>
+            </select>
+            <button class="btn" id="customAdd">Add custom</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Selected <span class="muted" id="selectedCount">(0)</span></h2>
+            <button class="btn small ghost" id="selectedClear">Clear all</button>
+          </div>
+          <div class="chip-cloud" id="selectedList"></div>
+          <p class="muted small hidden" id="selectedEmpty">Nothing selected yet.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>2. Options</h2></div>
+          <div class="form-grid">
+            <label for="optSamples">Samples per held pose</label>
+            <input class="input" id="optSamples" type="number" min="1" max="500" value="40">
+            <label for="optTakes">Repetitions per movement</label>
+            <input class="input" id="optTakes" type="number" min="1" max="60" value="8">
+            <label for="optCountdown">Countdown (seconds)</label>
+            <input class="input" id="optCountdown" type="number" min="0" max="10" step="0.5" value="3">
+          </div>
+          <label class="check"><input type="checkbox" id="optMirror" checked> Also learn the mirror image (helps left-handed signers)</label>
+          <label class="check"><input type="checkbox" id="optReplace"> Replace existing samples for these signs</label>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>3. Record</h2></div>
+          <p class="muted">A countdown starts for each sign. Hold the pose still, or repeat the movement, until the bar fills. Progress is saved after every sign.</p>
+          <button class="btn primary big" id="enrollStart" disabled>Start recording</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="enrollSession" class="grid-2 hidden">
+      <div class="stack">
+        <div class="card stage-card">
+          <div class="stage" id="enrollStage">
+            <video id="enrollVideo" playsinline muted></video>
+            <canvas id="enrollOverlay"></canvas>
+            <div class="countdown hidden" id="countdown"></div>
+            <div class="stage-toast hidden" id="enrollToast"></div>
+          </div>
+          <div class="stage-bar">
+            <span class="muted small" id="enrollStats"></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row between">
+            <h2 id="enrollTitle">&hellip;</h2>
+            <span class="badge" id="enrollKind"></span>
+          </div>
+          <div class="meter-row"><span class="small muted" id="enrollCount"></span></div>
+          <div class="bar tall"><div class="fill good" id="enrollBar"></div></div>
+          <p class="hint" id="enrollHint"></p>
+          <div class="row gap-s">
+            <button class="btn" id="enrollSkip">Skip sign</button>
+            <button class="btn" id="enrollRedo">Redo this sign</button>
+            <button class="btn danger" id="enrollStop">Stop and save</button>
+          </div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Queue</h2></div>
+          <ol class="queue" id="enrollQueue"></ol>
+        </div>
+      </div>
+    </div>
+
+    <div id="enrollSummary" class="card hidden"></div>
+  </section>
+
+  <!-- ============================= UPLOAD ============================= -->
+  <section class="tab" id="tab-upload" role="tabpanel">
+    <div class="grid-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Train from photos, videos or a zip</h2></div>
+          <div class="dropzone" id="dropzone" tabindex="0">
+            <p class="big-text">Drop files or folders here</p>
+            <p class="muted">Images train held poses. Videos train movements.<br>
+              Use one folder per sign (<code>A/</code>, <code>B/</code>, <code>HELLO/</code>&hellip;) or tell us which sign they show below.</p>
+            <div class="row gap-s center wrap" style="margin-top:12px">
+              <button class="btn" id="pickFolder">Choose folder</button>
+              <button class="btn" id="pickFiles">Choose images / videos</button>
+              <button class="btn" id="pickZip">Choose zip</button>
+            </div>
+            <input type="file" id="inFolder" class="hidden" webkitdirectory multiple>
+            <input type="file" id="inFiles" class="hidden" multiple accept="image/*,video/*,.jpg,.jpeg,.png,.bmp,.webp,.mp4,.mov,.avi,.mkv,.webm">
+            <input type="file" id="inZip" class="hidden" accept=".zip,application/zip" multiple>
+          </div>
+
+          <div class="form-grid" style="margin-top:14px">
+            <label for="uploadLabel">These files show the sign</label>
+            <div>
+              <input class="input" id="uploadLabel" list="labelList" placeholder="leave empty to use folder names">
+              <datalist id="labelList"></datalist>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="upMirror" checked> Also learn the mirror image</label>
+          <label class="check"><input type="checkbox" id="upReplace"> Replace existing samples for these signs</label>
+          <label class="check"><input type="checkbox" id="upTrain" checked> Train the models when the import finishes</label>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2>Ready to upload</h2>
+            <button class="btn small ghost" id="upClear">Clear</button>
+          </div>
+          <div id="uploadSummary" class="muted">Nothing chosen yet.</div>
+          <button class="btn primary big" id="upStart" disabled style="margin-top:14px">Upload and import</button>
+          <div class="bar hidden" id="upBarWrap" style="margin-top:12px"><div class="fill" id="upBar"></div></div>
+          <p class="muted small" id="upStatus"></p>
+        </div>
+        <div class="card hidden" id="upResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== DATA ============================== -->
+  <section class="tab" id="tab-data" role="tabpanel">
+    <div class="row between wrap" style="margin-bottom:12px">
+      <p class="muted" style="margin:0">Everything recorded so far. Changes here need a retrain to take effect.</p>
+      <button class="btn" id="dataRefresh">Refresh</button>
+    </div>
+    <div class="grid-2 even" id="dataHeads"></div>
+
+    <div class="card">
+      <div class="card-head"><h2>Coverage of the ISL inventory</h2>
+        <span class="muted small">Click a sign to add it to the Enroll list</span></div>
+      <div id="coverage"></div>
+      <div class="legend small muted">
+        <span><i class="sw none"></i>no samples</span>
+        <span><i class="sw thin"></i>under 8</span>
+        <span><i class="sw ok"></i>8 or more</span>
+      </div>
+    </div>
+
+    <div class="card danger-zone">
+      <div class="card-head"><h2>Danger zone</h2></div>
+      <div class="row gap-s wrap">
+        <button class="btn danger" id="resetStores">Delete recorded samples</button>
+        <button class="btn danger" id="resetModels">Delete trained models</button>
+        <button class="btn danger" id="resetAll">Delete everything</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== TRAIN ============================= -->
+  <section class="tab" id="tab-train" role="tabpanel">
+    <div class="card">
+      <div class="row between wrap">
+        <div>
+          <h2 style="margin:0">Train the models</h2>
+          <p class="muted" style="margin:4px 0 0">Fits both heads from everything in the Data tab and reports accuracy on samples held back from training.</p>
+        </div>
+        <button class="btn primary big" id="trainBtn">Train now</button>
+      </div>
+      <p class="muted" id="trainStatus" style="margin-top:10px"></p>
+    </div>
+    <div id="trainResults"></div>
+  </section>
+
+  <!-- ============================== SYSTEM ============================ -->
+  <section class="tab" id="tab-system" role="tabpanel">
+    <div class="grid-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Environment check</h2>
+            <button class="btn small" id="sysRun">Run checks</button></div>
+          <div id="sysChecks" class="muted">Press &ldquo;Run checks&rdquo;.</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Browser camera test</h2>
+            <button class="btn small" id="camTest">Test camera</button></div>
+          <div id="camResult" class="muted">Checks permission, resolution and the round trip to this app.</div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Hand-tracking model</h2></div>
+          <div id="sysHand" class="muted"></div>
+          <button class="btn" id="sysFetch" style="margin-top:10px">Download hand model</button>
+          <p class="muted small" id="sysFetchStatus"></p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>About this install</h2></div>
+          <div id="sysInfo" class="muted">&hellip;</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

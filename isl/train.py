@@ -9,7 +9,7 @@ of samples, which is almost always the real reason a sign misfires.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +42,9 @@ class TrainResult:
     report: str
     model_path: Path | None
     warnings: list[str]
+    # Structured copies of what ``report`` prints, for UIs (the web frontend).
+    per_class: list[dict] = field(default_factory=list)
+    confusions: list[dict] = field(default_factory=list)
 
     def format(self) -> str:
         if not self.trained:
@@ -121,6 +124,32 @@ def _classification_report(y_true: np.ndarray, y_pred: np.ndarray, labels: list[
     return "\n".join(lines)
 
 
+def _per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> list[dict]:
+    """The same numbers as :func:`_classification_report`, as data."""
+    rows: list[dict] = []
+    for label in labels:
+        tp = int(((y_pred == label) & (y_true == label)).sum())
+        fp = int(((y_pred == label) & (y_true != label)).sum())
+        fn = int(((y_pred != label) & (y_true == label)).sum())
+        support = tp + fn
+        if support == 0:
+            continue
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        rec = tp / support
+        f1 = 2 * prec * rec / (prec + rec) if (prec + rec) else 0.0
+        rows.append({"label": label, "precision": prec, "recall": rec, "f1": f1, "support": support})
+    return rows
+
+
+def _confusion_counts(y_true: np.ndarray, y_pred: np.ndarray, top: int = 8) -> list[dict]:
+    pairs: dict[tuple[str, str], int] = {}
+    for t, p in zip(y_true, y_pred):
+        if t != p:
+            pairs[(str(t), str(p))] = pairs.get((str(t), str(p)), 0) + 1
+    ranked = sorted(pairs.items(), key=lambda kv: -kv[1])[:top]
+    return [{"actual": t, "predicted": p, "count": n} for (t, p), n in ranked]
+
+
 def _confusion_pairs(y_true: np.ndarray, y_pred: np.ndarray, top: int = 8) -> list[str]:
     pairs: dict[tuple[str, str], int] = {}
     for t, p in zip(y_true, y_pred):
@@ -178,12 +207,16 @@ def train_one(
     fit_report = model.fit(X_train, y_train)
 
     holdout_acc: float | None = None
+    per_class: list[dict] = []
+    confusion_rows: list[dict] = []
     report_lines = ["  " + fit_report.format().replace("\n", "\n  ")]
 
     if len(test_idx) >= max(4, len(labels)):
         y_pred = model.predict_batch(X[test_idx])
         y_true = y[test_idx]
         holdout_acc = float((y_pred == y_true).mean())
+        per_class = _per_class_metrics(y_true, y_pred, labels)
+        confusion_rows = _confusion_counts(y_true, y_pred)
         report_lines.append(_classification_report(y_true, y_pred, labels))
         confusions = _confusion_pairs(y_true, y_pred)
         if confusions:
@@ -211,16 +244,30 @@ def train_one(
         report="\n".join(report_lines),
         model_path=model_path,
         warnings=warnings,
+        per_class=per_class,
+        confusions=confusion_rows,
     )
 
 
-def train_all(settings: Settings | None = None) -> list[TrainResult]:
+def train_all(
+    settings: Settings | None = None,
+    *,
+    static_store: Path | None = None,
+    dynamic_store: Path | None = None,
+    static_model: Path | None = None,
+    dynamic_model: Path | None = None,
+    meta_path: Path | None = None,
+) -> list[TrainResult]:
+    """Train both heads. The path keywords default to the project's data dir."""
     settings = settings or SETTINGS
     results = [
-        train_one(STATIC_STORE, STATIC_MODEL, "static", FEATURE_DIM, settings),
         train_one(
-            DYNAMIC_STORE,
-            DYNAMIC_MODEL,
+            static_store or STATIC_STORE, static_model or STATIC_MODEL,
+            "static", FEATURE_DIM, settings,
+        ),
+        train_one(
+            dynamic_store or DYNAMIC_STORE,
+            dynamic_model or DYNAMIC_MODEL,
             "dynamic",
             sequence_dim(settings.sequence_keyframes),
             settings,
@@ -242,7 +289,7 @@ def train_all(settings: Settings | None = None) -> list[TrainResult]:
             for r in results
         },
     }
-    write_metadata(MODEL_META, meta)
+    write_metadata(meta_path or MODEL_META, meta)
     return results
 
 

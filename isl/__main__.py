@@ -134,6 +134,27 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_web(args: argparse.Namespace) -> int:
+    from .web.server import run
+
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(
+            f"warning: listening on {args.host} lets other computers on your network use "
+            "this app and its data.\n"
+            "         Browsers also only allow the camera on http://localhost or https.\n"
+        )
+    try:
+        run(host=args.host, port=args.port, open_browser=not args.no_browser)
+    except OSError as exc:
+        print(
+            f"could not start the web app on port {args.port}: {exc}\n"
+            f"another program may be using it - try:  python -m isl web --port {args.port + 1}",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 def cmd_stats(args: argparse.Namespace) -> int:
     from .dataset import SampleStore
     from .features import FEATURE_DIM, sequence_dim
@@ -243,7 +264,9 @@ def build_parser() -> argparse.ArgumentParser:
             "typical first run:\n"
             "  python -m isl doctor\n"
             "  python -m isl enroll --labels '__NOTHING__,A-Z,digits' --samples 40\n"
-            "  python -m isl run\n"
+            "  python -m isl run\n\n"
+            "or do everything in the browser:\n"
+            "  python -m isl web\n"
         ),
     )
     parser.add_argument("--camera", dest="camera_index", type=int, default=None,
@@ -285,6 +308,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("run", help="start the live recogniser")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("web", help="start the browser app (live, enroll, upload, train)")
+    p.add_argument("--host", default="127.0.0.1", help="address to listen on (default: this computer only)")
+    p.add_argument("--port", type=int, default=5000)
+    p.add_argument("--no-browser", action="store_true", help="do not open a browser tab automatically")
+    p.set_defaults(func=cmd_web)
 
     p = sub.add_parser("stats", help="show what has been recorded")
     p.set_defaults(func=cmd_stats)

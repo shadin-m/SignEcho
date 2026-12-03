@@ -34,7 +34,7 @@ from .features import (
     static_features,
 )
 from .labels import Kind, get
-from .landmarks import HandLandmarker
+from .landmarks import HandLandmarker, MonotonicClock
 from . import overlay
 
 ESC = 27
@@ -87,6 +87,7 @@ class EnrollmentSession:
         self.dynamic_width = sequence_dim(self.settings.sequence_keyframes)
         self.dynamic_store = SampleStore.load(DYNAMIC_STORE, self.dynamic_width, "dynamic")
         self.result = EnrollResult()
+        self._clock = MonotonicClock()
 
     # -- capture ----------------------------------------------------------
 
@@ -101,16 +102,19 @@ class EnrollmentSession:
             )
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.settings.frame_width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.settings.frame_height)
-        _t0 = time.perf_counter()
+
         landmarker = HandLandmarker(
             self.settings, static=False, preview_is_mirrored=self.settings.mirror_preview
         )
         window = "ISL enrollment"
         cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+        # One clock for the whole session (see MonotonicClock): a clock restarted
+        # for each sign would go backwards at the start of every sign after the first.
+        self._clock = MonotonicClock()
 
         try:
             for index, name in enumerate(self.labels):
-                outcome = self._capture_label(capture, landmarker, window, name, index, _t0)
+                outcome = self._capture_label(capture, landmarker, window, name, index)
                 if outcome == "quit":
                     self.result.aborted = True
                     break
@@ -121,7 +125,7 @@ class EnrollmentSession:
             self._save()
         return self.result
 
-    def _capture_label(self, capture, landmarker, window, name: str, index: int, _t0: float = 0.0) -> str:
+    def _capture_label(self, capture, landmarker, window, name: str, index: int) -> str:
         import cv2
 
         label = get(name)
@@ -136,7 +140,8 @@ class EnrollmentSession:
         phase_started = time.time()
         collected = 0
         track: list[np.ndarray] = []
-        
+        attempt_base = self.result.recorded.get(name, 0)  # rows stored before this attempt
+
         while True:
             ok, frame = capture.read()
             if not ok:
@@ -144,7 +149,7 @@ class EnrollmentSession:
             if self.settings.mirror_preview:
                 frame = cv2.flip(frame, 1)
 
-            timestamp_ms = int((time.perf_counter() - _t0) * 1000) + 1
+            timestamp_ms = self._clock.now_ms()
             observation = landmarker.detect(frame, timestamp_ms)
             overlay.draw_observation(frame, observation)
 
@@ -209,18 +214,26 @@ class EnrollmentSession:
                 self.result.skipped.append(name)
                 return "next"
             if key == ord("r"):
-                removed = (self.dynamic_store if dynamic else self.static_store).remove_last(
-                    name, collected
-                )
-                self.result.recorded[name] = max(
-                    0, self.result.recorded.get(name, 0) - removed
-                )
+                self._undo_attempt(name, dynamic, attempt_base)
                 collected = 0
+                track = []
                 phase, phase_started = ("ready", time.time())
 
         return "next"
 
     # -- storage ----------------------------------------------------------
+
+    def _undo_attempt(self, name: str, dynamic: bool, attempt_base: int) -> int:
+        """Remove every row stored for ``name`` since ``attempt_base``.
+
+        A held-pose take stores two rows when mirror augmentation is on, so the
+        number of *takes* is not the number of rows to remove.
+        """
+        rows = max(0, self.result.recorded.get(name, 0) - attempt_base)
+        store = self.dynamic_store if dynamic else self.static_store
+        removed = store.remove_last(name, rows)
+        self.result.recorded[name] = max(0, self.result.recorded.get(name, 0) - removed)
+        return removed
 
     def _store_static(self, name: str, observation) -> int:
         added = 0

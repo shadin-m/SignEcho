@@ -46,6 +46,7 @@ from .features import (
     static_features,
 )
 from .labels import Kind, get
+from .landmarks import MonotonicClock
 from .model import SignClassifier
 from .recognizer import Recognizer
 from . import overlay
@@ -159,8 +160,8 @@ class LiveApp:
         cv2.namedWindow(window, cv2.WINDOW_NORMAL)
         cv2.resizeWindow(window, self.settings.frame_width, self.settings.frame_height)
 
-        _t0 = time.perf_counter()
-        last_tick = _t0
+        clock = MonotonicClock()
+        last_tick = time.perf_counter()
 
         try:
             while True:
@@ -171,7 +172,7 @@ class LiveApp:
                 if self.settings.mirror_preview:
                     frame = cv2.flip(frame, 1)
 
-                timestamp_ms = int((time.perf_counter() - _t0) * 1000) + 1
+                timestamp_ms = clock.now_ms()
                 now = time.time()
                 observation = self.recognizer.observe(frame, timestamp_ms)
                 self.recognizer.push_motion(observation)

@@ -125,3 +125,41 @@ reported handedness before any features are computed, which matters
 specifically for a two-handed alphabet: without it, the same physical sign
 could land in two different places in the feature vector from one frame to
 the next, and no classifier would learn it reliably.
+
+## The browser app (`isl/web/`)
+
+```
+browser tab                                  Python (python -m isl web)
+-----------                                  --------------------------
+<video> (getUserMedia)
+  -> canvas -> JPEG (<=640 px wide)  POST /api/recognize  ->  engine.recognize()
+                                                              flip (as the CLI does)
+                                                              -> Recognizer.process()
+  draw skeleton, label, sentence    <- JSON ------------------  hands, label, top-3, text
+```
+
+* `engine.py` holds all behaviour as plain methods returning JSON-ready
+  dicts and imports no web framework, so it is tested directly with the same
+  synthetic-hand stub as the rest of the suite. `server.py` is a thin Flask
+  skin (routes, JSON errors, upload limits).
+* `enrollment.py` is the browser version of the enrollment wizard. The camera
+  lives in the page, so control is inverted: the page streams frames, the
+  server feeds each detection into a state machine and the page renders the
+  returned state (countdown, hold/perform, progress). Recording rules are the
+  same as the CLI, so samples are interchangeable.
+* **Mirroring parity.** The server flips frames and tells MediaPipe the image
+  is mirrored exactly as `realtime.py` does, so models trained at the terminal
+  work in the browser and vice versa. Landmarks are returned as fractions of
+  the flipped frame, which lines up with the mirrored `<video>`.
+* **Timestamps.** One strictly increasing millisecond clock is shared by live
+  recognition and enrollment (MediaPipe VIDEO mode raises on repeats).
+* **Concurrency.** One lock guards the recogniser and store edits. Training,
+  importing uploads and downloading the hand model run as background *jobs*
+  the page polls. Only one job runs at a time, and nothing that edits the
+  sample files can run during a job or a recording session (HTTP 409 with an
+  explanation).
+* **Uploads** are staged in a temp folder as `<sign>/<file>` (a file's sign
+  is its parent folder, or the one the user typed), then handed to the same
+  `ingest_path` the CLI uses; zip extraction keeps its path-traversal guard.
+* **Frontend.** Plain HTML/CSS/JS with no build step and no external requests
+  (it works offline). All dynamic text is inserted as text nodes, never HTML.

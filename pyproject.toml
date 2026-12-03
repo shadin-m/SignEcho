@@ -16,6 +16,7 @@ dependencies = [
     "mediapipe>=0.10.9",
     "scikit-learn>=1.3",
     "joblib>=1.3",
+    "flask>=3.0",
 ]
 
 [project.optional-dependencies]
@@ -26,3 +27,6 @@ isl = "isl.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["isl*"]
+
+[tool.setuptools.package-data]
+"isl.web" = ["static/*"]

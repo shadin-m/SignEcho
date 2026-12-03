@@ -129,14 +129,14 @@ _LETTERS = [
 # ---------------------------------------------------------------------------
 
 _STATIC_WORDS = [
-    "YES", "NO", "STOP", "GOOD", "BAD", "OK", "ME", "YOU", "HE_SHE", "WE",
+    "YES", "STOP", "GOOD", "BAD", "OK", "ME", "YOU", "HE_SHE", "WE",
     "MORE", "ENOUGH", "SMALL", "BIG", "HOT", "COLD", "WATER", "FOOD", "HOUSE",
     "SCHOOL", "BOOK", "MONEY", "TIME", "TODAY", "MOTHER", "FATHER", "FRIEND",
     "DOCTOR", "TEACHER", "NAME",
 ]
 
 _DYNAMIC_WORDS = [
-    "HELLO", "GOODBYE", "THANK_YOU", "SORRY", "PLEASE", "WELCOME", "HELP",
+    "HELLO","NO", "GOODBYE", "THANK_YOU", "SORRY", "PLEASE", "WELCOME", "HELP",
     "PLEASE_WAIT", "HOW_ARE_YOU", "I_LOVE_YOU", "COME", "GO", "EAT", "DRINK",
     "SLEEP", "WORK", "STUDY", "UNDERSTAND", "NOT_UNDERSTAND", "REPEAT",
     "QUESTION", "WHERE", "WHAT", "WHEN", "WHO", "WHY", "HAPPY", "SAD",

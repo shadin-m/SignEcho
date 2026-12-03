@@ -74,7 +74,44 @@ dataset instead of (or as well as) your own recordings, see
 If you install the package (`pip install -e .`), an `isl` console command
 is also available — `isl run` works the same as `python -m isl run`.
 
-## Using the live app
+## Browser app (everything in one page)
+
+```bash
+pip install -r requirements.txt      # includes Flask
+python -m isl web                    # opens http://127.0.0.1:5000
+```
+
+Every feature is available from the browser, using your webcam through the
+page (the browser asks for permission once). The video never leaves your
+computer: frames go only to the Python app you just started.
+
+| Tab | What it does |
+|---|---|
+| **Live** | Real-time recognition with the hand skeleton drawn over your video, the current sign, confidence, a "hold steady" bar, the top 3 guesses, and the sentence being built (space / backspace / undo / clear / copy / download). Switch between auto, static-only and dynamic-only, and tune the stability gate with sliders while you watch. |
+| **Enroll** | Guided recording from the browser: pick signs from presets (`A-Z`, digits, words…), a CLI-style spec, or your own custom sign; countdown, progress bar, skip / redo / stop. Progress is saved after every sign. |
+| **Upload** | Drag in photos, videos, a folder, or a zip (one folder per sign), or choose files and say which sign they show. Reports how often a hand was found per sign and warns about weak classes. Optionally retrains straight away. |
+| **Data** | Every sample, by head, by sign and by source. Delete a sign, the last 10 samples, or everything from one source (e.g. all mirrored copies). Export CSV. A coverage grid shows which of the 100 inventory signs you have recorded. |
+| **Train** | Trains both heads in the background and shows held-out accuracy, per-sign precision/recall/F1 (weakest first) and the most common mix-ups. The live recogniser picks up the new models immediately. |
+| **System** | Environment checks, one-click download of the MediaPipe hand model, a browser camera test (resolution, frame rate, round-trip time) and version info. |
+
+Things worth knowing:
+
+* **Localhost only by default.** Browsers only allow the camera on
+  `http://localhost` / `127.0.0.1` or HTTPS, so keep the default `--host`.
+  Use `--port 5001` if 5000 is busy, `--no-browser` to skip opening a tab.
+* **Dynamic signs and frame rate.** Movement signs are matched over a window
+  of frames, so recording and recognising on the same setup gives the best
+  accuracy. A slow computer sends fewer frames per second; if movements are
+  missed, enrol them again in the browser, or lower *Movement needed to use
+  the dynamic head* in Live > Tuning.
+* **One thing at a time.** Training, importing and recording each lock the
+  sample files while they run, so the app refuses (with a clear message) to
+  start a second one rather than risk corrupting your data.
+* **Same data as the command line.** The browser app reads and writes the
+  same `data/` folder, so you can mix `enroll`, `ingest`, `train` and the
+  web UI freely.
+
+## Using the desktop live window (`python -m isl run`)
 
 **Recognise mode** (default): sign in front of the camera; the sentence
 builds along the bottom of the window.
@@ -179,14 +216,23 @@ python tests/run_tests.py features # just tests/test_features.py
 pytest -q
 ```
 
-114 tests cover feature-extraction invariances (translation/scale
+218 tests cover feature-extraction invariances (translation/scale
 invariant, orientation preserved, mirroring is its own inverse), the
 classifier (one-shot learning, persistence, input validation), the decoder
 (stability gating, sentence assembly), ingestion (folder walking, zip
 extraction, detection-rate reporting), the label inventory, and full
 synthetic-hand-to-sentence integration — all without a camera or a
 downloaded MediaPipe model, via a synthetic hand generator and a stub
-landmarker.
+landmarker. The web app has its own engine tests (enrollment state machine,
+upload planning, background jobs, data edits) and HTTP-level tests through
+Flask's test client.
+
+An optional end-to-end test drives the real page in headless Chromium with a
+fake camera (needs `pip install playwright && playwright install chromium`):
+
+```bash
+python tests/e2e_browser.py --shots ./shots   # writes a screenshot of every tab
+```
 
 ## Configuration
 

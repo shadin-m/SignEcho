@@ -127,9 +127,15 @@ def extract_zip(archive: Path) -> Path:
             if not str(target).startswith(str(tmp.resolve())):
                 raise ValueError(f"unsafe path in archive: {member}")
         zf.extractall(tmp)
-    # If the zip wrapped everything in a single folder, descend into it.
+    # If the zip wrapped everything in a single folder, descend into it - but
+    # only when that folder itself holds sub-folders. A lone folder full of
+    # images is a sign's class folder (e.g. just ``C/``), not a wrapper.
     entries = [p for p in tmp.iterdir() if not p.name.startswith("__MACOSX")]
-    if len(entries) == 1 and entries[0].is_dir():
+    if (
+        len(entries) == 1
+        and entries[0].is_dir()
+        and any(child.is_dir() for child in entries[0].iterdir())
+    ):
         return entries[0]
     return tmp
 
@@ -311,11 +317,20 @@ def ingest_path(
     mirror: bool | None = None,
     only: set[str] | None = None,
     replace: bool = False,
+    static_store: Path | None = None,
+    dynamic_store: Path | None = None,
+    landmarker: HandLandmarker | None = None,
 ) -> dict[str, IngestReport]:
-    """Ingest a folder or zip, routing images and videos to the right head."""
+    """Ingest a folder or zip, routing images and videos to the right head.
+
+    ``static_store`` / ``dynamic_store`` default to the project's data dir;
+    ``landmarker`` lets callers (and tests) supply their own detector.
+    """
     settings = settings or SETTINGS
     path = Path(path)
     temp_root: Path | None = None
+    static_path = Path(static_store or STATIC_STORE)
+    dynamic_path = Path(dynamic_store or DYNAMIC_STORE)
 
     if path.suffix.lower() == ".zip":
         temp_root = extract_zip(path)
@@ -329,16 +344,22 @@ def ingest_path(
         has_videos = any(_files_in(d, settings.video_extensions) for d in _iter_class_dirs(root))
 
         if has_images:
+            store = SampleStore.load(static_path, FEATURE_DIM, "static")
             store, report = ingest_images(
-                root, settings=settings, mirror=mirror, only=only, replace=replace
+                root, store=store, settings=settings, landmarker=landmarker,
+                mirror=mirror, only=only, replace=replace,
             )
-            store.save(STATIC_STORE)
+            store.save(static_path)
             results["static"] = report
         if has_videos:
-            store, report = ingest_videos(
-                root, settings=settings, only=only, replace=replace
+            store = SampleStore.load(
+                dynamic_path, sequence_dim(settings.sequence_keyframes), "dynamic"
             )
-            store.save(DYNAMIC_STORE)
+            store, report = ingest_videos(
+                root, store=store, settings=settings, landmarker=landmarker,
+                only=only, replace=replace,
+            )
+            store.save(dynamic_path)
             results["dynamic"] = report
         if not results:
             raise FileNotFoundError(
